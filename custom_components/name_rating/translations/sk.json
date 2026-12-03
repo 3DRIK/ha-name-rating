@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hodnotenie mien",
+        "description": "Pridá hodnotenie mien, panel v bočnej lište a kartu `custom:name-rating-card`."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Hodnotenie mien je už nastavené."
+    }
+  }
+}

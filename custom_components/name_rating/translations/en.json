@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Name rating",
+        "description": "Adds name rating, a sidebar panel and the `custom:name-rating-card` card."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Name rating is already set up."
+    }
+  }
+}
