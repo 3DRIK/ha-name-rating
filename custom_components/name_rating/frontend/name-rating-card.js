@@ -4,6 +4,7 @@ const TABS = { rate: "Hodnotiť", search: "Hľadať", top: "Rebríček" };
 const GENDERS = { all: "Všetky", f: "Ženské", m: "Mužské" };
 const CATS = { trad: "Tradičné", rare: "Netradičné", foreign: "Zahraničné", custom: "Vlastné" };
 const SYMBOL = { f: "♀", m: "♂", u: "⚥" };
+const MIN_ALL = 5; // filter: všetky hlasy aspoň toľko
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 const esc = (s) =>
@@ -59,7 +60,7 @@ const STYLE = `
 .addbox b{color:#e5e9f5}
 .gbtns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .gbtn{flex:1;min-width:90px;padding:9px 6px;border-radius:10px;border:1px solid #60a5fa;background:rgba(96,165,250,.12);color:#60a5fa;font:inherit;cursor:pointer}
-.toolbar{display:flex;justify-content:flex-end;margin-top:8px}
+.toolbar{display:flex;justify-content:flex-end;gap:16px;flex-wrap:wrap;margin-top:8px}
 .err{color:#f87171;text-align:center;padding:8px;font-size:13px}
 `;
 
@@ -80,6 +81,7 @@ class NameRatingCard extends HTMLElement {
     this._board = null;
     this._boardOpen = null;
     this._onlyFav = false;
+    this._allMin = false;
     this._addErr = null;
     this._timer = null;
     this._built = false;
@@ -187,6 +189,10 @@ class NameRatingCard extends HTMLElement {
         break;
       case "remname":
         this._removeName(d.name);
+        break;
+      case "allmin":
+        this._allMin = !this._allMin;
+        this._loadBoard();
         break;
       case "onlyfav":
         this._onlyFav = !this._onlyFav;
@@ -407,8 +413,17 @@ class NameRatingCard extends HTMLElement {
   async _loadBoard() {
     this._board = null;
     this._paintBoard();
+    const top = Number(this._cfg.top) || 25;
     try {
-      this._board = await this._ws("leaderboard", { gender: this._gender, limit: Number(this._cfg.top) || 25, only_fav: this._onlyFav });
+      // pri filtri "všetky hlasy >= MIN_ALL" stiahneme viac riadkov a orežeme až po filtrovaní
+      const rows = await this._ws("leaderboard", {
+        gender: this._gender,
+        limit: this._allMin ? 500 : top,
+        only_fav: this._onlyFav,
+      });
+      this._board = this._allMin
+        ? rows.filter((r) => r.count > 0 && r.votes.every((v) => v.score >= MIN_ALL)).slice(0, top)
+        : rows;
     } catch (e) {
       this._board = [];
     }
@@ -418,14 +433,14 @@ class NameRatingCard extends HTMLElement {
   _paintBoard() {
     const b = this._body;
     if (!b) return;
-    const tool = `<div class="toolbar"><button class="link" data-act="onlyfav">${this._onlyFav ? "★ Len obľúbené" : "☆ Len obľúbené"}</button></div>`;
+    const tool = `<div class="toolbar"><button class="link" data-act="allmin">${this._allMin ? "✓" : "○"} Všetky hlasy ≥ ${MIN_ALL}</button><button class="link" data-act="onlyfav">${this._onlyFav ? "★ Len obľúbené" : "☆ Len obľúbené"}</button></div>`;
     if (this._board === null) {
       b.innerHTML = tool + `<div class="hint">Načítavam…</div>`;
       return;
     }
     if (!this._board.length) {
       b.innerHTML = tool + `<div class="hint">${
-        this._onlyFav ? "Zatiaľ nemáš žiadne obľúbené – označ meno hviezdičkou ★." : "Zatiaľ nikto nič neohodnotil."
+        this._onlyFav ? "Zatiaľ nemáš žiadne obľúbené – označ meno hviezdičkou ★." : this._allMin ? `Žiadne meno nemá všetky hlasy aspoň ${MIN_ALL}.` : "Zatiaľ nikto nič neohodnotil."
       }</div>`;
       return;
     }
